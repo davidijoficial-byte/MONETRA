@@ -192,7 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height:10),
           TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Importe',suffixText:'€')),
           const SizedBox(height:8),
-          DropdownButtonFormField<String>(value:choices.any((c) => c.id == categoryId) ? categoryId : choices.first.id,
+          DropdownButtonFormField<String>(initialValue:choices.any((c) => c.id == categoryId) ? categoryId : choices.first.id,
             decoration:const InputDecoration(labelText:'Categoría'),
             items:choices.map((c) => DropdownMenuItem(value:c.id,child:Row(children:[Icon(c.icon,color:c.color,size:19),const SizedBox(width:9),Text(c.name)]))).toList(),
             onChanged:(v) { if (v != null) refresh(() => categoryId=v); }),
