@@ -20,6 +20,7 @@ class MoneyCategory {
   const MoneyCategory({required this.id, required this.name, required this.type, required this.iconCode, required this.colorValue});
   final String id, name, type;
   final int iconCode, colorValue;
+  // ignore: non_constant_argument_for_const_parameter
   IconData get icon => IconData(iconCode, fontFamily: 'MaterialIcons');
   Color get color => Color(colorValue);
   Map<String, dynamic> toJson() => {'id':id,'name':name,'type':type,'iconCode':iconCode,'colorValue':colorValue};
