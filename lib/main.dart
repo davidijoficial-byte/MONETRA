@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'sms_parser.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,15 +14,16 @@ const mint = Color(0xFF72E0B2);
 const muted = Color(0xFF8C96A8);
 
 class Movement {
-  Movement({required this.id, required this.name, required this.amount, required this.date, this.source = 'Manual', this.raw});
+  Movement({required this.id, required this.name, required this.amount, required this.date, this.source = 'Manual', this.raw, this.pendingConfirmation = false});
   final String id, name, source;
   final double amount;
   final DateTime date;
   final String? raw;
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'amount': amount, 'date': date.toIso8601String(), 'source': source, 'raw': raw};
+  final bool pendingConfirmation;
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'amount': amount, 'date': date.toIso8601String(), 'source': source, 'raw': raw, 'pendingConfirmation': pendingConfirmation};
   factory Movement.fromJson(Map<String, dynamic> j) => Movement(
     id: j['id'] as String, name: j['name'] as String, amount: (j['amount'] as num).toDouble(),
-    date: DateTime.parse(j['date'] as String), source: (j['source'] as String?) ?? 'Manual', raw: j['raw'] as String?);
+    date: DateTime.parse(j['date'] as String), source: (j['source'] as String?) ?? 'Manual', raw: j['raw'] as String?, pendingConfirmation: j['pendingConfirmation'] as bool? ?? false);
 }
 
 class MonetraApp extends StatelessWidget {
@@ -81,9 +83,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void _toast(String s) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s))); }
 
   Future<void> _edit({Movement? old, String? sms}) async {
-    final name = TextEditingController(text: old?.name ?? _merchant(sms ?? ''));
-    final amount = TextEditingController(text: old == null ? (_amount(sms ?? '')?.toStringAsFixed(2) ?? '') : old.amount.abs().toStringAsFixed(2));
-    bool isIncome = old != null ? old.amount > 0 : _isIncome(sms ?? '');
+    final parsedSms = sms == null ? null : BankSmsParser.parse(sms);
+    final name = TextEditingController(text: old?.name ?? parsedSms?.merchant ?? '');
+    final amount = TextEditingController(text: old == null ? (parsedSms?.amount?.toStringAsFixed(2) ?? '') : old.amount.abs().toStringAsFixed(2));
+    bool isIncome = old != null ? old.amount > 0 : (parsedSms?.isIncome ?? false);
     DateTime date = old?.date ?? DateTime.now();
     final result = await showDialog<Movement>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       backgroundColor: panel, title: Text(old == null ? 'Nuevo movimiento' : 'Editar movimiento'),
@@ -106,31 +109,13 @@ class _HomeScreenState extends State<HomeScreen> {
           if (name.text.trim().isEmpty || a == null || !a.isFinite || a <= 0) { _toast('Introduce un concepto y un importe válido.'); return; }
           Navigator.pop(ctx, Movement(id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
             name: name.text.trim().toUpperCase(), amount: isIncome ? a : -a, date: date,
-            source: sms == null ? (old?.source ?? 'Manual') : 'Aviso bancario', raw: sms ?? old?.raw));
+            source: sms == null ? (old?.source ?? 'Manual') : 'Aviso bancario', raw: sms == null ? old?.raw : BankSmsParser.sanitize(sms), pendingConfirmation: sms == null ? (old?.pendingConfirmation ?? false) : BankSmsParser.parse(sms).pendingConfirmation));
         }, child: const Text('Guardar')),
       ])));
     name.dispose(); amount.dispose();
     if (result == null) return;
     setState(() { final i = movements.indexWhere((m) => m.id == result.id); if (i < 0) { movements.add(result); } else { movements[i] = result; } movements.sort((a,b) => b.date.compareTo(a.date)); });
     await _save();
-  }
-
-  double? _amount(String s) {
-    final matches = RegExp(r'(?<!\d)(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})(?!\d)').allMatches(s);
-    if (matches.isEmpty) return null;
-    return double.tryParse(matches.last.group(0)!.replaceAll('.','').replaceAll(',','.'));
-  }
-  String _merchant(String s) {
-    final upper = s.toUpperCase();
-    for (final marker in ['COMPRA EN ', 'PAGO EN ', 'COMERCIO:', 'ESTABLECIMIENTO:']) {
-      final i = upper.indexOf(marker);
-      if (i >= 0) return s.substring(i + marker.length).split(RegExp(r'[\n\r]')).first.trim();
-    }
-    return '';
-  }
-  bool _isIncome(String s) {
-    final u = s.toUpperCase();
-    return ['ABONO','INGRESO','NOMINA','NÓMINA','TRANSFERENCIA RECIBIDA'].any(u.contains);
   }
 
   Future<void> _importSms() async {
@@ -207,7 +192,8 @@ class _HomeScreenState extends State<HomeScreen> {
             color: m.amount > 0 ? mint : const Color(0xFFE6A18E)),
           const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
             Text(m.name,style: const TextStyle(fontWeight: FontWeight.w700,fontSize: 13)),
-            Text('${dateText(m.date)} · ${m.source}',style: const TextStyle(color: muted,fontSize: 10))])),
+            Text('${dateText(m.date)} · ${m.source}',style: const TextStyle(color: muted,fontSize: 10)),
+            if (m.pendingConfirmation) const Text('PENDIENTE DE CONFIRMACIÓN', style: TextStyle(color: Color(0xFFE6B86A), fontSize: 9, fontWeight: FontWeight.w700))])),
           Text('${m.amount > 0 ? '+' : '−'}${money(m.amount.abs())}',
             style: TextStyle(fontWeight: FontWeight.w700,color: m.amount > 0 ? mint : Colors.white)),
         ]))));
