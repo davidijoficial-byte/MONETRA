@@ -18,11 +18,30 @@ const mint = Color(0xFF72E0B2);
 const muted = Color(0xFF8C96A8);
 const coral = Color(0xFFE6A18E);
 
+const List<IconData> categoryIcons = [
+  Icons.restaurant, Icons.shopping_bag, Icons.home, Icons.directions_car,
+  Icons.local_gas_station, Icons.medical_services, Icons.sports_esports,
+  Icons.movie, Icons.pets, Icons.flight, Icons.school, Icons.work,
+  Icons.savings, Icons.payments, Icons.card_giftcard, Icons.receipt_long,
+  Icons.account_balance, Icons.fitness_center, Icons.coffee, Icons.category,
+  Icons.work_outline, Icons.payments_outlined, Icons.home_outlined,
+  Icons.shopping_bag_outlined, Icons.sports_esports_outlined,
+  Icons.medical_services_outlined, Icons.receipt_long_outlined,
+  Icons.category_outlined,
+];
+
+IconData categoryIconForCode(int code) {
+  for (final icon in categoryIcons) {
+    if (icon.codePoint == code) return icon;
+  }
+  return Icons.category_outlined;
+}
+
 class MoneyCategory {
   const MoneyCategory({required this.id, required this.name, required this.type, required this.iconCode, required this.colorValue});
   final String id, name, type;
   final int iconCode, colorValue;
-    IconData get icon => IconData(iconCode, fontFamily: 'MaterialIcons');
+    IconData get icon => categoryIconForCode(iconCode);
   Color get color => Color(colorValue);
   Map<String, dynamic> toJson() => {'id':id,'name':name,'type':type,'iconCode':iconCode,'colorValue':colorValue};
   factory MoneyCategory.fromJson(Map<String,dynamic> j) => MoneyCategory(
@@ -247,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String type=old?.type ?? 'expense';
     int iconCode=old?.iconCode ?? Icons.category_outlined.codePoint;
     int colorValue=old?.colorValue ?? mint.value;
-    const icons=[Icons.restaurant,Icons.shopping_bag,Icons.home,Icons.directions_car,Icons.local_gas_station,Icons.medical_services,Icons.sports_esports,Icons.movie,Icons.pets,Icons.flight,Icons.school,Icons.work,Icons.savings,Icons.payments,Icons.card_giftcard,Icons.receipt_long,Icons.account_balance,Icons.fitness_center,Icons.coffee,Icons.category];
+    const icons=categoryIcons;
     const colors=[0xFF72E0B2,0xFF80CBC4,0xFF64B5F6,0xFFCE93D8,0xFFFFB74D,0xFFE6A18E,0xFFFFD54F,0xFF90A4AE,0xFF81C784,0xFF7986CB];
     await showDialog<void>(context:context,builder:(ctx) => StatefulBuilder(builder:(ctx,refresh) => AlertDialog(
       backgroundColor:panel,title:Text(old == null ? 'Nueva categoría' : 'Editar categoría'),
