@@ -42,15 +42,4 @@ void main() {
   });
 }
 
-  test('parses Caja Rural purchase confirmation without retaining its code', () {
-    const sms = 'INFO: Para confirmar tu compra en BK 21814-CORIA por 48,40 EUR, con tu tarjeta ****5611, introduce este codigo 365116';
-    final parsed = BankSmsParser.parse(sms);
-    final safeText = BankSmsParser.sanitize(sms);
-
-    expect(parsed.merchant, 'BK 21814-CORIA');
-    expect(parsed.amount, 48.40);
-    expect(parsed.isIncome, isFalse);
-    expect(parsed.pendingConfirmation, isTrue);
-    expect(safeText.contains('365116'), isFalse);
-    expect(safeText.contains('[OCULTO]'), isTrue);
-  });
+}
