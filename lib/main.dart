@@ -127,7 +127,8 @@ class _HomeScreenState extends State<HomeScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx,c.text.trim()), child: const Text('Continuar'))]));
     c.dispose();
     if (s == null || s.isEmpty) return;
-    if (movements.any((m) => m.raw == s)) { _toast('Este aviso ya está importado.'); return; }
+    final safeSms = BankSmsParser.sanitize(s);
+    if (movements.any((m) => m.raw == safeSms)) { _toast('Este aviso ya está importado.'); return; }
     await _edit(sms: s);
   }
 
