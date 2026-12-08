@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'sms_parser.dart';
 
@@ -48,9 +50,84 @@ class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
   double goal = 300;
   bool loading = true;
+  late final AppLinks _appLinks;
+  StreamSubscription<Uri>? _linkSubscription;
+  String? _queuedIncomingText;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _appLinks = AppLinks();
+    _linkSubscription = _appLinks.uriLinkStream.listen(_handleIncomingUri);
+    _load().then((_) async {
+      final queued = _queuedIncomingText;
+      _queuedIncomingText = null;
+      if (queued != null) await _importRuralviaNotification(queued);
+      await _readInitialLink();
+    });
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _readInitialLink() async {
+    try {
+      final uri = await _appLinks.getInitialLink();
+      if (uri != null) await _handleIncomingUri(uri);
+    } catch (_) {
+      _toast('No se pudo abrir el aviso recibido desde Atajos.');
+    }
+  }
+
+  Future<void> _handleIncomingUri(Uri uri) async {
+    final isImportLink = uri.scheme == 'monetra' &&
+        (uri.host == 'import' || uri.path == '/import');
+    if (!isImportLink) return;
+    final text = uri.queryParameters['text']?.trim();
+    if (text == null || text.isEmpty) {
+      _toast('El enlace de Atajos no contiene el texto de la notificación.');
+      return;
+    }
+    if (loading) {
+      _queuedIncomingText = text;
+      return;
+    }
+    await _importRuralviaNotification(text);
+  }
+
+  Future<void> _importRuralviaNotification(String notificationText) async {
+    final safeText = BankSmsParser.sanitize(notificationText);
+    if (movements.any((m) => m.source == 'Ruralvía' && m.raw == safeText)) {
+      _toast('Esta notificación de Ruralvía ya está registrada.');
+      return;
+    }
+
+    final parsed = BankSmsParser.parse(notificationText);
+    if (parsed.amount == null || parsed.merchant.isEmpty) {
+      _toast('He recibido el aviso, pero necesito revisar su formato para extraer bien el comercio y el importe.');
+      await _edit(sms: notificationText);
+      return;
+    }
+
+    final movement = Movement(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: parsed.merchant.toUpperCase(),
+      amount: parsed.isIncome ? parsed.amount! : -parsed.amount!,
+      date: DateTime.now(),
+      source: 'Ruralvía',
+      raw: safeText,
+      pendingConfirmation: false,
+    );
+    setState(() {
+      movements.add(movement);
+      movements.sort((a, b) => b.date.compareTo(a.date));
+    });
+    await _save();
+    _toast('Movimiento de Ruralvía registrado.');
+  }
 
   Future<void> _load() async {
     try {
@@ -109,27 +186,13 @@ class _HomeScreenState extends State<HomeScreen> {
           if (name.text.trim().isEmpty || a == null || !a.isFinite || a <= 0) { _toast('Introduce un concepto y un importe válido.'); return; }
           Navigator.pop(ctx, Movement(id: old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
             name: name.text.trim().toUpperCase(), amount: isIncome ? a : -a, date: date,
-            source: sms == null ? (old?.source ?? 'Manual') : 'Aviso bancario', raw: sms == null ? old?.raw : BankSmsParser.sanitize(sms), pendingConfirmation: sms == null ? (old?.pendingConfirmation ?? false) : BankSmsParser.parse(sms).pendingConfirmation));
+            source: sms == null ? (old?.source ?? 'Manual') : 'Ruralvía', raw: sms == null ? old?.raw : BankSmsParser.sanitize(sms), pendingConfirmation: false));
         }, child: const Text('Guardar')),
       ])));
     name.dispose(); amount.dispose();
     if (result == null) return;
     setState(() { final i = movements.indexWhere((m) => m.id == result.id); if (i < 0) { movements.add(result); } else { movements[i] = result; } movements.sort((a,b) => b.date.compareTo(a.date)); });
     await _save();
-  }
-
-  Future<void> _importSms() async {
-    final c = TextEditingController();
-    final s = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: panel, title: const Text('Importar aviso bancario'),
-      content: TextField(controller: c, minLines: 3, maxLines: 7, decoration: const InputDecoration(hintText: 'Pega aquí el texto del SMS')),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx,c.text.trim()), child: const Text('Continuar'))]));
-    c.dispose();
-    if (s == null || s.isEmpty) return;
-    final safeSms = BankSmsParser.sanitize(s);
-    if (movements.any((m) => m.raw == safeSms)) { _toast('Este aviso ya está importado.'); return; }
-    await _edit(sms: s);
   }
 
   Future<void> _delete(Movement m) async {
@@ -219,7 +282,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(padding: const EdgeInsets.all(20),children: [
       const Text('Movimientos',style: TextStyle(fontSize: 27,fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),const Text('Tus ingresos y gastos, operación por operación.',style: TextStyle(color: muted)),
-      const SizedBox(height: 16),OutlinedButton.icon(onPressed: _importSms,icon: const Icon(Icons.sms_outlined),label: const Text('Importar aviso bancario')),
       const SizedBox(height: 18),Text('HISTORIAL · ${all.length} MOVIMIENTOS',style: const TextStyle(color: muted,fontSize: 10,letterSpacing: 1.5)),
       const SizedBox(height: 12),if (all.isEmpty) _empty('Los movimientos que añadas o importes aparecerán aquí.') else ...all.map(_tile)]);
   }
