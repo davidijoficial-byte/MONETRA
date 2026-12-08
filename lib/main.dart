@@ -58,7 +58,10 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _appLinks = AppLinks();
-    _linkSubscription = _appLinks.uriLinkStream.listen(_handleIncomingUri);
+    _linkSubscription = _appLinks.uriLinkStream.listen(
+      _handleIncomingUri,
+      onError: (Object _) {},
+    );
     _load().then((_) async {
       final queued = _queuedIncomingText;
       _queuedIncomingText = null;
