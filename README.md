@@ -11,11 +11,23 @@ Aplicación de finanzas personales para iPhone, con interfaz oscura, sin categor
 - Fecha de cada operación.
 - Objetivo mensual de ahorro configurable.
 - Persistencia local en el dispositivo mediante almacenamiento de preferencias.
-- Importación asistida pegando el texto de un aviso bancario; el importe y algunos formatos de comercio se detectan como ayuda.
-- Detección básica de avisos duplicados cuando el texto recibido es idéntico.
+- Recepción de texto desde Atajos mediante el enlace interno \`monetra://import?text=...\`.
+- Extracción inicial de importe y comercio desde avisos bancarios.
+- Detección de avisos repetidos idénticos recibidos en un intervalo corto.
 
-## Importación bancaria: limitaciones
-MONETRA no se conecta a Ruralvía ni a Open Banking. iOS no permite que una app de terceros lea libremente todos los SMS de Mensajes en segundo plano. La importación actual es asistida y requiere que el usuario pegue el aviso. La extracción depende del formato real del SMS y siempre debe revisarse antes de guardar. La integración con el menú Compartir/Atajos queda pendiente de desarrollo y pruebas en un iPhone real.
+## Flujo previsto con Ruralvía y Atajos
+La automatización de iOS debe combinar el título y el cuerpo de la notificación de Ruralvía en una acción Texto, codificar ese texto para URL y abrir un enlace con este formato:
+
+\`\`\`
+monetra://import?text=TEXTO_CODIFICADO
+\`\`\`
+
+MONETRA recibe el enlace y registra automáticamente el movimiento cuando reconoce el comercio y el importe. Si el formato del aviso no se reconoce, abre el formulario de revisión para evitar guardar un gasto incorrecto. La fecha se registra como la hora de recepción/importación, salvo que se añada posteriormente extracción de fecha del propio aviso.
+
+La compatibilidad con el enlace interno está añadida al código, pero todavía debe compilarse y probarse en un iPhone real. La automatización de Atajos también debe cambiar su acción final de «Compartir texto» a «Abrir URL» para utilizar el enlace anterior.
+
+## Limitaciones de iOS
+iOS no permite a MONETRA leer por sí sola el historial de notificaciones de Ruralvía. El flujo depende de que la automatización de Atajos proporcione el título y el cuerpo que expone el disparador de notificación. No se conecta a Ruralvía ni a Open Banking.
 
 ## Privacidad y almacenamiento
 Los movimientos se guardan localmente en el dispositivo. Esta fase no incluye sincronización en la nube, copias de seguridad propias ni cifrado adicional de la base de datos. No introduzcas credenciales bancarias ni datos de acceso.
