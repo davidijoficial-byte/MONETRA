@@ -31,15 +31,15 @@ class MoneyCategory {
 }
 
 List<MoneyCategory> defaultCategories() => [
-  const MoneyCategory(id:'salary',name:'Nómina',type:'income',iconCode:0xe8a1,colorValue:0xFF72E0B2),
-  const MoneyCategory(id:'other_income',name:'Otros ingresos',type:'income',iconCode:0xe8e5,colorValue:0xFF80CBC4),
-  const MoneyCategory(id:'food',name:'Alimentación',type:'expense',iconCode:0xe56c,colorValue:0xFFFFB74D),
-  const MoneyCategory(id:'transport',name:'Transporte',type:'expense',iconCode:0xe1d7,colorValue:0xFF64B5F6),
-  const MoneyCategory(id:'home',name:'Hogar',type:'expense',iconCode:0xe88a,colorValue:0xFFBA68C5),
-  const MoneyCategory(id:'shopping',name:'Compras',type:'expense',iconCode:0xe59c,colorValue:0xFFCE93D8),
-  const MoneyCategory(id:'leisure',name:'Ocio',type:'expense',iconCode:0xe54f,colorValue:0xFFFFD54F),
-  const MoneyCategory(id:'health',name:'Salud',type:'expense',iconCode:0xe3f3,colorValue:0xFFEF9A9A),
-  const MoneyCategory(id:'other_expense',name:'Otros gastos',type:'expense',iconCode:0xe8b8,colorValue:0xFFB0BEC5),
+  MoneyCategory(id:'salary',name:'Nómina',type:'income',iconCode:Icons.work_outline.codePoint,colorValue:0xFF72E0B2),
+  MoneyCategory(id:'other_income',name:'Otros ingresos',type:'income',iconCode:Icons.payments_outlined.codePoint,colorValue:0xFF80CBC4),
+  MoneyCategory(id:'food',name:'Alimentación',type:'expense',iconCode:Icons.restaurant.codePoint,colorValue:0xFFFFB74D),
+  MoneyCategory(id:'transport',name:'Transporte',type:'expense',iconCode:Icons.directions_car.codePoint,colorValue:0xFF64B5F6),
+  MoneyCategory(id:'home',name:'Hogar',type:'expense',iconCode:Icons.home_outlined.codePoint,colorValue:0xFFBA68C5),
+  MoneyCategory(id:'shopping',name:'Compras',type:'expense',iconCode:Icons.shopping_bag_outlined.codePoint,colorValue:0xFFCE93D8),
+  MoneyCategory(id:'leisure',name:'Ocio',type:'expense',iconCode:Icons.sports_esports_outlined.codePoint,colorValue:0xFFFFD54F),
+  MoneyCategory(id:'health',name:'Salud',type:'expense',iconCode:Icons.medical_services_outlined.codePoint,colorValue:0xFFEF9A9A),
+  MoneyCategory(id:'other_expense',name:'Otros gastos',type:'expense',iconCode:Icons.receipt_long_outlined.codePoint,colorValue:0xFFB0BEC5),
 ];
 
 class Movement {
@@ -145,6 +145,21 @@ class _HomeScreenState extends State<HomeScreen> {
       final loadedCats = rawCats == null ? defaultCategories() : (jsonDecode(rawCats) as List)
         .map((e) => MoneyCategory.fromJson(Map<String,dynamic>.from(e as Map))).toList();
       if (loadedCats.isEmpty) loadedCats.addAll(defaultCategories());
+      // Actualiza los iconos antiguos de las categorías iniciales sin tocar iconos personalizados.
+      const previousDefaultIcons = <String,int>{
+        'salary':0xe8a1,'other_income':0xe8e5,'food':0xe56c,'transport':0xe1d7,
+        'home':0xe88a,'shopping':0xe59c,'leisure':0xe54f,'health':0xe3f3,'other_expense':0xe8b8,
+      };
+      final refreshedDefaults = {for (final c in defaultCategories()) c.id:c};
+      for (var i = 0; i < loadedCats.length; i++) {
+        final c = loadedCats[i];
+        final oldIcon = previousDefaultIcons[c.id];
+        final fresh = refreshedDefaults[c.id];
+        if (oldIcon != null && fresh != null && c.iconCode == oldIcon) {
+          loadedCats[i] = MoneyCategory(id:c.id,name:c.name,type:c.type,
+            iconCode:fresh.iconCode,colorValue:c.colorValue);
+        }
+      }
       final validIds = loadedCats.map((c) => c.id).toSet();
       final migrated = list.map((m) {
         if (m.categoryId.isNotEmpty && validIds.contains(m.categoryId)) return m;
