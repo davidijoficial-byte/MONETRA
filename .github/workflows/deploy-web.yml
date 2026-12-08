@@ -39,6 +39,7 @@ jobs:
       - name: Build web version
         run: flutter build web --release --base-href "/MONETRA/"
 
+      # Each fresh workflow run uploads one Pages artifact; do not rerun only the deploy job.
       - name: Upload web build
         uses: actions/upload-pages-artifact@v3
         with:
