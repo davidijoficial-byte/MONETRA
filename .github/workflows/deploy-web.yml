@@ -39,11 +39,6 @@ jobs:
       - name: Build web version
         run: flutter build web --release --base-href "/MONETRA/"
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
       - name: Upload web build
         uses: actions/upload-pages-artifact@v3
         with:
