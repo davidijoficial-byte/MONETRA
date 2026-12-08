@@ -100,7 +100,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _importRuralviaNotification(String notificationText) async {
     final safeText = BankSmsParser.sanitize(notificationText);
-    if (movements.any((m) => m.source == 'Ruralvía' && m.raw == safeText)) {
+    final now = DateTime.now();
+    if (movements.any((m) =>
+        m.source == 'Ruralvía' &&
+        m.raw == safeText &&
+        now.difference(m.date).inSeconds.abs() <= 120)) {
       _toast('Esta notificación de Ruralvía ya está registrada.');
       return;
     }
@@ -116,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       name: parsed.merchant.toUpperCase(),
       amount: parsed.isIncome ? parsed.amount! : -parsed.amount!,
-      date: DateTime.now(),
+      date: now,
       source: 'Ruralvía',
       raw: safeText,
       pendingConfirmation: false,
