@@ -14,11 +14,11 @@ class ParsedBankSms {
 
 class BankSmsParser {
   static ParsedBankSms parse(String input) {
-    final text = input.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    final text = input.replaceAll(RegExp(r'\s+'), ' ').trim();
     final upper = text.toUpperCase();
 
     final amountMatches = RegExp(
-      r'(?<!\\d)(\\d{1,3}(?:\\.\\d{3})*,\\d{2}|\\d+[.,]\\d{2})(?!\\d)',
+      r'(?<!\d)(\d{1,3}(?:\.\d{3})*,\d{2}|\d+[.,]\d{2})(?!\d)',
     ).allMatches(text).toList();
     double? amount;
     if (amountMatches.isNotEmpty) {
@@ -33,7 +33,7 @@ class BankSmsParser {
       final index = upper.indexOf(marker);
       if (index >= 0) {
         merchant = text.substring(index + marker.length);
-        merchant = merchant.split(RegExp(r'\\s+(?:POR|POR IMPORTE|IMPORTE)\\s+', caseSensitive: false)).first;
+        merchant = merchant.split(RegExp(r'\s+(?:POR|POR IMPORTE|IMPORTE)\s+', caseSensitive: false)).first;
         merchant = merchant.split(RegExp(r'[,;]')).first.trim();
         break;
       }
@@ -60,11 +60,11 @@ class BankSmsParser {
   static String sanitize(String input) {
     return input
         .replaceAll(
-          RegExp(r'((?:c[oó]digo|code)\\s*(?:de\\s*)?(?:confirmaci[oó]n|seguridad)?\\s*[:=]?\\s*)\\d{4,8}', caseSensitive: false),
+          RegExp(r'((?:c[oó]digo|code)\s*(?:de\s*)?(?:confirmaci[oó]n|seguridad)?\s*[:=]?\s*)\d{4,8}', caseSensitive: false),
           r'$1[OCULTO]',
         )
         .replaceAll(
-          RegExp(r'(introduce\\s+este\\s+c[oó]digo\\s+)\\d{4,8}', caseSensitive: false),
+          RegExp(r'(introduce\s+este\s+c[oó]digo\s+)\d{4,8}', caseSensitive: false),
           r'$1[OCULTO]',
         );
   }
