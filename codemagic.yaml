@@ -10,6 +10,25 @@ workflows:
       - name: Generate iOS platform files
         script: |
           flutter create --platforms=ios --project-name monetra .
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          path = Path("ios/Runner/Info.plist")
+          with path.open("rb") as file:
+              info = plistlib.load(file)
+
+          url_types = info.setdefault("CFBundleURLTypes", [])
+          scheme_entry = {
+              "CFBundleURLName": "com.monetra.app",
+              "CFBundleURLSchemes": ["monetra"],
+          }
+          if not any("monetra" in item.get("CFBundleURLSchemes", []) for item in url_types):
+              url_types.append(scheme_entry)
+
+          with path.open("wb") as file:
+              plistlib.dump(info, file)
+          PY
       - name: Get Flutter packages
         script: |
           flutter pub get
