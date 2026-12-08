@@ -75,8 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _thisMonth(DateTime d) { final n = DateTime.now(); return d.year == n.year && d.month == n.month; }
   List<Movement> get thisMonth => movements.where((m) => _thisMonth(m.date)).toList();
-  double get income => thisMonth.where((m) => m.amount > 0).fold(0, (s,m) => s + m.amount);
-  double get expenses => thisMonth.where((m) => m.amount < 0).fold(0, (s,m) => s + m.amount.abs());
+  double get income => thisMonth.where((m) => !m.pendingConfirmation && m.amount > 0).fold(0, (s,m) => s + m.amount);
+  double get expenses => thisMonth.where((m) => !m.pendingConfirmation && m.amount < 0).fold(0, (s,m) => s + m.amount.abs());
   double get available => income - expenses - goal;
   String money(double v) => v.toStringAsFixed(2).replaceAll('.', ',') + ' €';
   String dateText(DateTime d) => '${d.day.toString().padLeft(2,'0')}/${d.month.toString().padLeft(2,'0')}/${d.year}';
