@@ -164,17 +164,13 @@ class _HomeScreenState extends State<HomeScreen> {
       final loadedCats = rawCats == null ? defaultCategories() : (jsonDecode(rawCats) as List)
         .map((e) => MoneyCategory.fromJson(Map<String,dynamic>.from(e as Map))).toList();
       if (loadedCats.isEmpty) loadedCats.addAll(defaultCategories());
-      // Actualiza los iconos antiguos de las categorías iniciales sin tocar iconos personalizados.
-      const previousDefaultIcons = <String,int>{
-        'salary':0xe8a1,'other_income':0xe8e5,'food':0xe56c,'transport':0xe1d7,
-        'home':0xe88a,'shopping':0xe59c,'leisure':0xe54f,'health':0xe3f3,'other_expense':0xe8b8,
-      };
+      // Corrige los iconos de las categorías integradas en instalaciones anteriores.
+      // Se conservan sus nombres, tipos y colores; los iconos se pueden volver a personalizar después.
       final refreshedDefaults = {for (final c in defaultCategories()) c.id:c};
       for (var i = 0; i < loadedCats.length; i++) {
         final c = loadedCats[i];
-        final oldIcon = previousDefaultIcons[c.id];
         final fresh = refreshedDefaults[c.id];
-        if (oldIcon != null && fresh != null && c.iconCode == oldIcon) {
+        if (fresh != null) {
           loadedCats[i] = MoneyCategory(id:c.id,name:c.name,type:c.type,
             iconCode:fresh.iconCode,colorValue:c.colorValue);
         }
