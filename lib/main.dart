@@ -31,12 +31,12 @@ class MoneyCategory {
 List<MoneyCategory> defaultCategories() => [
   const MoneyCategory(id:'salary',name:'Nómina',type:'income',iconCode:0xe8a1,colorValue:0xFF72E0B2),
   const MoneyCategory(id:'other_income',name:'Otros ingresos',type:'income',iconCode:0xe8e5,colorValue:0xFF80CBC4),
-  const MoneyCategory(id:'food',name:'Alimentación',type:'expense',iconCode:0xe56c,colorValue:0FFFFB74),
+  const MoneyCategory(id:'food',name:'Alimentación',type:'expense',iconCode:0xe56c,colorValue:0xFFFFB74D),
   const MoneyCategory(id:'transport',name:'Transporte',type:'expense',iconCode:0xe1d7,colorValue:0xFF64B5F6),
-  const MoneyCategory(id:'home',name:'Hogar',type:'expense',iconCode:0xe88a,colorValue:0FFBA68C),
+  const MoneyCategory(id:'home',name:'Hogar',type:'expense',iconCode:0xe88a,colorValue:0xFFBA68C5),
   const MoneyCategory(id:'shopping',name:'Compras',type:'expense',iconCode:0xe59c,colorValue:0xFFCE93D8),
-  const MoneyCategory(id:'leisure',name:'Ocio',type:'expense',iconCode:0xe54f,colorValue:0FFFFD54),
-  const MoneyCategory(id:'health',name:'Salud',type:'expense',iconCode:0xe3f3,colorValue:0FFEF9A9),
+  const MoneyCategory(id:'leisure',name:'Ocio',type:'expense',iconCode:0xe54f,colorValue:0xFFFFD54F),
+  const MoneyCategory(id:'health',name:'Salud',type:'expense',iconCode:0xe3f3,colorValue:0xFFEF9A9A),
   const MoneyCategory(id:'other_expense',name:'Otros gastos',type:'expense',iconCode:0xe8b8,colorValue:0xFFB0BEC5),
 ];
 
