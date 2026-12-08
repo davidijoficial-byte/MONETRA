@@ -9,7 +9,27 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows the MONETRA dashboard without demo transactions', (tester) async {
+  test('movement data can be serialized and restored', () {
+    final original = Movement(
+      id: 'test-1',
+      name: 'MERCADONA',
+      amount: -12.50,
+      date: DateTime(2026, 12, 8, 14, 30),
+      source: 'Aviso bancario',
+      raw: 'Compra en MERCADONA 12,50 EUR',
+    );
+
+    final restored = Movement.fromJson(original.toJson());
+
+    expect(restored.id, original.id);
+    expect(restored.name, original.name);
+    expect(restored.amount, original.amount);
+    expect(restored.date, original.date);
+    expect(restored.source, original.source);
+    expect(restored.raw, original.raw);
+  });
+
+  testWidgets('dashboard starts without fabricated transactions', (tester) async {
     await tester.pumpWidget(const MonetraApp());
     await tester.pumpAndSettle();
 
