@@ -246,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const Text('OBJETIVO MENSUAL',style: TextStyle(color: muted,fontSize: 10,letterSpacing: 1.5)),
         const SizedBox(height: 10),Text(money(goal),style: const TextStyle(fontSize: 32,fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),const Text('Ajusta cuánto quieres reservar cada mes.',style: TextStyle(color: muted,fontSize: 12)),
-        Slider(value: goal.clamp(0,5000),min: 0,max: 5000,divisions: 100,
+        Slider(value: goal.clamp(0,5000).toDouble(),min: 0,max: 5000,divisions: 100,
           onChanged: (v) { setState(() => goal=v); _save(); })])),
     const SizedBox(height: 18),Container(padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(color: panel,borderRadius: BorderRadius.circular(20)),
