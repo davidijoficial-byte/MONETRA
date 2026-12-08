@@ -394,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:c.color.withValues(alpha:.14),borderRadius:BorderRadius.circular(11)),child:Icon(c.icon,color:c.color)),
           const SizedBox(width:12),Expanded(child:Text(c.name,style:const TextStyle(fontWeight:FontWeight.w600))),
           IconButton(onPressed:() => _editCategory(old:c),icon:const Icon(Icons.edit_outlined,color:muted,size:20)),
-          IconButton(onPressed:() => _deleteCategory(c),icon:const Icon(Icons.delete_outline,color:coral,size:20))]))]);
+          IconButton(onPressed:() => _deleteCategory(c),icon:const Icon(Icons.delete_outline,color:coral,size:20))])))]);
     return ListView(padding:const EdgeInsets.all(20),children:[
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
         const Text('Categorías',style:TextStyle(fontSize:27,fontWeight:FontWeight.w800)),
