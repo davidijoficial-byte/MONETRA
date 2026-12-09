@@ -403,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
     TimeOfDay time = TimeOfDay.fromDateTime(old?.date ?? DateTime(2026,1,1,9));
     final result = await showDialog<RecurringReminder>(context:context,builder:(ctx) =>
       StatefulBuilder(builder:(ctx,refresh) => AlertDialog(
-        backgroundColor:panel,title:Text(old == null ? 'Nuevo recordatorio' : 'Editar recordatorio'),
+        backgroundColor:panel,title:Text(old == null ? 'Nuevo movimiento recurrente' : 'Editar movimiento recurrente'),
         content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           SegmentedButton<bool>(segments:const [
             ButtonSegment(value:false,label:Text('Pago')),
@@ -434,7 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap:() async { final d=await showDatePicker(context:ctx,initialDate:date,
               firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:3650)));
               if (d != null) refresh(() => date=DateTime(d.year,d.month,d.day,time.hour,time.minute)); }),
-          ListTile(contentPadding:EdgeInsets.zero,title:const Text('Hora del aviso'),
+          ListTile(contentPadding:EdgeInsets.zero,title:const Text('Hora de aplicación'),
             subtitle:Text(time.format(ctx)),trailing:const Icon(Icons.access_time),
             onTap:() async { final t=await showTimePicker(context:ctx,initialTime:time);
               if (t != null) refresh(() { time=t; date=DateTime(date.year,date.month,date.day,t.hour,t.minute); }); }),
@@ -466,7 +466,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deleteReminder(RecurringReminder r) async {
     final ok=await showDialog<bool>(context:context,builder:(ctx) => AlertDialog(
-      backgroundColor:panel,title:const Text('Eliminar recordatorio'),
+      backgroundColor:panel,title:const Text('Eliminar movimiento recurrente'),
       content:Text('¿Eliminar el aviso de "${r.title}"?'),
       actions:[
         TextButton(onPressed:() => Navigator.pop(ctx,false),child:const Text('Cancelar')),
@@ -479,13 +479,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _remindersScreen() => ListView(padding:const EdgeInsets.all(20),children:[
     Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-      const Text('Recordatorios',style:TextStyle(fontSize:27,fontWeight:FontWeight.w800)),
+      const Text('Recurrentes',style:TextStyle(fontSize:27,fontWeight:FontWeight.w800)),
       FilledButton.icon(onPressed:() => _editReminder(),icon:const Icon(Icons.add,size:18),label:const Text('Añadir')),
     ]),
     const SizedBox(height:6),
     const Text('Los movimientos se aplican automáticamente al abrir MONETRA cuando llega su fecha.',style:TextStyle(color:muted)),
     const SizedBox(height:20),
-    if (reminders.isEmpty) _empty('Todavía no tienes recordatorios. Añade un pago o ingreso recurrente.')
+    if (reminders.isEmpty) _empty('Todavía no tienes movimientos recurrentes. Añade un pago o ingreso programado.')
     else ...reminders.map((r) => Container(
       margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(15),
       decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),
