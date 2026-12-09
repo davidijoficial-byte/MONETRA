@@ -5,28 +5,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:app_links/app_links.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'sms_parser.dart';
-
-final FlutterLocalNotificationsPlugin localNotifications = FlutterLocalNotificationsPlugin();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    tzdata.initializeTimeZones();
-    final zone = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(zone.identifier));
-    const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-      iOS: DarwinInitializationSettings(),
-    );
-    await localNotifications.initialize(settings);
-  } catch (_) {
-    // La app también puede abrirse en web, donde no hay notificaciones nativas.
-  }
   runApp(const MonetraApp());
 }
 
@@ -97,17 +79,20 @@ class Movement {
 
 class RecurringReminder {
   RecurringReminder({required this.id, required this.title, required this.amount,
-    required this.isIncome, required this.frequency, required this.date});
-  final String id, title, frequency;
+    required this.isIncome, required this.frequency, required this.date,
+    required this.categoryId});
+  final String id, title, frequency, categoryId;
   final double amount;
   final bool isIncome;
   final DateTime date;
   Map<String,dynamic> toJson() => {'id':id,'title':title,'amount':amount,
-    'isIncome':isIncome,'frequency':frequency,'date':date.toIso8601String()};
+    'isIncome':isIncome,'frequency':frequency,'date':date.toIso8601String(),
+    'categoryId':categoryId};
   factory RecurringReminder.fromJson(Map<String,dynamic> j) => RecurringReminder(
     id:j['id'] as String,title:j['title'] as String,
     amount:(j['amount'] as num).toDouble(),isIncome:j['isIncome'] as bool,
-    frequency:j['frequency'] as String,date:DateTime.parse(j['date'] as String));
+    frequency:j['frequency'] as String,date:DateTime.parse(j['date'] as String),
+    categoryId:(j['categoryId'] as String?) ?? (j['isIncome'] == true ? 'other_income' : 'other_expense'));
 }
 
 class MonetraApp extends StatelessWidget {
@@ -221,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }).toList()..sort((a,b) => b.date.compareTo(a.date));
       if (!mounted) return;
       setState(() { movements = migrated; categories = loadedCats; reminders = loadedReminders; loading = false; });
+      await _applyDueRecurringMovements();
       await _save();
     } catch (_) {
       if (mounted) setState(() => loading = false);
@@ -358,54 +344,53 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
 
-  int _notificationId(String id) => int.parse(id.substring(id.length > 9 ? id.length - 9 : 0)) % 2147483647;
-
-  DateTime _nextReminderDate(RecurringReminder r) {
-    var d = r.date;
-    final now = DateTime.now();
-    while (!d.isAfter(now)) {
-      if (r.frequency == 'weekly') {
-        d = d.add(const Duration(days:7));
-      } else if (r.frequency == 'monthly') {
-        final nextMonth = DateTime(d.year,d.month + 1,1,d.hour,d.minute);
-        final lastDay = DateTime(nextMonth.year,nextMonth.month + 1,0).day;
-        d = DateTime(nextMonth.year,nextMonth.month,d.day > lastDay ? lastDay : d.day,d.hour,d.minute);
-      } else {
-        final year = d.year + 1;
-        final lastDay = DateTime(year,d.month + 1,0).day;
-        d = DateTime(year,d.month,d.day > lastDay ? lastDay : d.day,d.hour,d.minute);
-      }
-    }
-    return d;
+  DateTime _advanceRecurringDate(DateTime date, String frequency) {
+    if (frequency == 'weekly') return date.add(const Duration(days:7));
+    final nextMonth=DateTime(date.year,date.month+1,1);
+    final lastDay=DateTime(nextMonth.year,nextMonth.month+1,0).day;
+    final day=date.day > lastDay ? lastDay : date.day;
+    return DateTime(nextMonth.year,nextMonth.month,day,date.hour,date.minute);
   }
 
-  Future<void> _scheduleReminder(RecurringReminder r) async {
-    final ios = localNotifications.resolvePlatformSpecificImplementation<DarwinFlutterLocalNotificationsPlugin>();
-    final android = localNotifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    final grantedIos = await ios?.requestPermissions(alert:true,badge:true,sound:true);
-    final grantedAndroid = await android?.requestNotificationsPermission();
-    if (grantedIos == false || grantedAndroid == false) {
-      _toast('Activa las notificaciones de MONETRA en los ajustes del dispositivo.');
-      return;
+  Future<void> _applyDueRecurringMovements() async {
+    final now=DateTime.now();
+    var changed=false;
+    final existingIds=movements.map((m)=>m.id).toSet();
+    for (var i=0;i<reminders.length;i++) {
+      var reminder=reminders[i];
+      var due=reminder.date;
+      var safetyCount=0;
+      while (!due.isAfter(now) && safetyCount < 500) {
+        final occurrence='${due.year.toString().padLeft(4,'0')}${due.month.toString().padLeft(2,'0')}${due.day.toString().padLeft(2,'0')}';
+        final movementId='recurring_${reminder.id}_$occurrence';
+        if (!existingIds.contains(movementId)) {
+          movements.add(Movement(
+            id:movementId,name:reminder.title,
+            amount:reminder.isIncome ? reminder.amount : -reminder.amount,
+            date:due,source:'Recurrente',pendingConfirmation:false,
+            categoryId:reminder.categoryId,currency:'EUR'));
+          existingIds.add(movementId);
+          changed=true;
+        }
+        due=_advanceRecurringDate(due,reminder.frequency);
+        safetyCount++;
+      }
+      if (due != reminder.date) {
+        reminders[i]=RecurringReminder(
+          id:reminder.id,title:reminder.title,amount:reminder.amount,
+          isIncome:reminder.isIncome,frequency:reminder.frequency,
+          date:due,categoryId:reminder.categoryId);
+        changed=true;
+      }
     }
-    final next = _nextReminderDate(r);
-    final frequency = r.frequency == 'weekly'
-      ? DateTimeComponents.dayOfWeekAndTime
-      : r.frequency == 'monthly' ? DateTimeComponents.dayOfMonthAndTime : DateTimeComponents.dateAndTime;
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails('monetra_reminders','Recordatorios MONETRA',
-        channelDescription:'Avisos de pagos e ingresos recurrentes',
-        importance:Importance.high,priority:Priority.high),
-      iOS: DarwinNotificationDetails(presentAlert:true,presentBadge:true,presentSound:true),
-    );
-    await localNotifications.zonedSchedule(
-      _notificationId(r.id),
-      r.isIncome ? 'Ingreso previsto: ${r.title}' : 'Pago previsto: ${r.title}',
-      '${r.amount.toStringAsFixed(2).replaceAll('.',',')} € · ${r.isIncome ? 'Ingreso' : 'Pago'} recurrente',
-      tz.TZDateTime.from(next,tz.local),details,
-      androidScheduleMode:AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents:frequency,
-    );
+    if (changed) {
+      movements.sort((a,b)=>b.date.compareTo(a.date));
+      await _save();
+      if (mounted) {
+        setState(() {});
+        _toast('Se han aplicado los movimientos recurrentes pendientes.');
+      }
+    }
   }
 
   Future<void> _editReminder({RecurringReminder? old}) async {
@@ -413,6 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final amount = TextEditingController(text:old?.amount.toStringAsFixed(2) ?? '');
     bool isIncome = old?.isIncome ?? false;
     String frequency = old?.frequency ?? 'monthly';
+    String categoryId = old?.categoryId ?? (isIncome ? 'other_income' : 'other_expense');
     DateTime date = old?.date ?? DateTime.now().add(const Duration(days:1));
     TimeOfDay time = TimeOfDay.fromDateTime(old?.date ?? DateTime(2026,1,1,9));
     final result = await showDialog<RecurringReminder>(context:context,builder:(ctx) =>
@@ -422,12 +408,20 @@ class _HomeScreenState extends State<HomeScreen> {
           SegmentedButton<bool>(segments:const [
             ButtonSegment(value:false,label:Text('Pago')),
             ButtonSegment(value:true,label:Text('Ingreso'))],
-            selected:{isIncome},onSelectionChanged:(v) => refresh(() => isIncome=v.first)),
+            selected:{isIncome},onSelectionChanged:(v) => refresh(() { isIncome=v.first; categoryId=isIncome ? 'other_income' : 'other_expense'; })),
           const SizedBox(height:12),
           TextField(controller:title,decoration:const InputDecoration(labelText:'Concepto (alquiler, nómina...)')),
           const SizedBox(height:8),
           TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),
             decoration:const InputDecoration(labelText:'Importe',suffixText:'€')),
+          const SizedBox(height:8),
+          DropdownButtonFormField<String>(
+            value:categories.where((c)=>c.type==(isIncome ? 'income' : 'expense')).any((c)=>c.id==categoryId)
+              ? categoryId : (isIncome ? 'other_income' : 'other_expense'),
+            decoration:const InputDecoration(labelText:'Categoría'),
+            items:categories.where((c)=>c.type==(isIncome ? 'income' : 'expense')).map((c)=>
+              DropdownMenuItem(value:c.id,child:Row(children:[Icon(c.icon,color:c.color,size:18),const SizedBox(width:8),Text(c.name)]))).toList(),
+            onChanged:(v) { if (v!=null) refresh(()=>categoryId=v); }),
           const SizedBox(height:8),
           DropdownButtonFormField<String>(value:frequency,
             decoration:const InputDecoration(labelText:'Repetición'),
@@ -455,21 +449,19 @@ class _HomeScreenState extends State<HomeScreen> {
             Navigator.pop(ctx,RecurringReminder(
               id:old?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
               title:title.text.trim(),amount:a,isIncome:isIncome,frequency:frequency,
-              date:DateTime(date.year,date.month,date.day,time.hour,time.minute)));
+              date:DateTime(date.year,date.month,date.day,time.hour,time.minute),
+              categoryId:categoryId));
           },child:const Text('Guardar')),
         ],
       )));
     title.dispose(); amount.dispose();
     if (result == null) return;
-    if (old != null) await localNotifications.cancel(_notificationId(old.id));
     setState(() {
       final i=reminders.indexWhere((r) => r.id == result.id);
       if (i < 0) reminders.add(result); else reminders[i]=result;
       reminders.sort((a,b) => a.date.compareTo(b.date));
     });
     await _save();
-    try { await _scheduleReminder(result); }
-    catch (_) { _toast('El recordatorio se ha guardado, pero no se pudo programar el aviso.'); }
   }
 
   Future<void> _deleteReminder(RecurringReminder r) async {
@@ -481,7 +473,6 @@ class _HomeScreenState extends State<HomeScreen> {
         FilledButton(onPressed:() => Navigator.pop(ctx,true),child:const Text('Eliminar')),
       ]));
     if (ok != true) return;
-    await localNotifications.cancel(_notificationId(r.id));
     setState(() => reminders.removeWhere((x) => x.id == r.id));
     await _save();
   }
@@ -492,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
       FilledButton.icon(onPressed:() => _editReminder(),icon:const Icon(Icons.add,size:18),label:const Text('Añadir')),
     ]),
     const SizedBox(height:6),
-    const Text('Avisos para pagos e ingresos que se repiten.',style:TextStyle(color:muted)),
+    const Text('Los movimientos se aplican automáticamente al abrir MONETRA cuando llega su fecha.',style:TextStyle(color:muted)),
     const SizedBox(height:20),
     if (reminders.isEmpty) _empty('Todavía no tienes recordatorios. Añade un pago o ingreso recurrente.')
     else ...reminders.map((r) => Container(
@@ -505,7 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(r.title,style:const TextStyle(fontWeight:FontWeight.w700)),
-          Text('${r.isIncome ? 'Ingreso' : 'Pago'} · ${r.frequency == 'weekly' ? 'Cada semana' : r.frequency == 'monthly' ? 'Cada mes' : 'Cada mes'} · ${dateText(r.date)}',
+          Text('${r.isIncome ? 'Ingreso' : 'Pago'} · ${_category(r.categoryId)?.name ?? 'Sin categoría'} · ${r.frequency == 'weekly' ? 'Cada semana' : 'Cada mes'} · Próximo: ${dateText(r.date)}',
             style:const TextStyle(color:muted,fontSize:11)),
           Text(money(r.amount),style:TextStyle(color:r.isIncome ? mint : coral,fontWeight:FontWeight.w700)),
         ])),
