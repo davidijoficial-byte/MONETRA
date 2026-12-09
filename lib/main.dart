@@ -434,7 +434,6 @@ class _HomeScreenState extends State<HomeScreen> {
             items:const [
               DropdownMenuItem(value:'weekly',child:Text('Cada semana')),
               DropdownMenuItem(value:'monthly',child:Text('Cada mes')),
-              DropdownMenuItem(value:'yearly',child:Text('Cada año')),
             ],onChanged:(v) { if (v != null) refresh(() => frequency=v); }),
           ListTile(contentPadding:EdgeInsets.zero,title:const Text('Primera fecha'),
             subtitle:Text(dateText(date)),trailing:const Icon(Icons.calendar_month),
@@ -506,7 +505,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(r.title,style:const TextStyle(fontWeight:FontWeight.w700)),
-          Text('${r.isIncome ? 'Ingreso' : 'Pago'} · ${r.frequency == 'weekly' ? 'Cada semana' : r.frequency == 'monthly' ? 'Cada mes' : 'Cada año'} · ${dateText(r.date)}',
+          Text('${r.isIncome ? 'Ingreso' : 'Pago'} · ${r.frequency == 'weekly' ? 'Cada semana' : r.frequency == 'monthly' ? 'Cada mes' : 'Cada mes'} · ${dateText(r.date)}',
             style:const TextStyle(color:muted,fontSize:11)),
           Text(money(r.amount),style:TextStyle(color:r.isIncome ? mint : coral,fontWeight:FontWeight.w700)),
         ])),
